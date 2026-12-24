@@ -27,3 +27,11 @@ The author(s) cannot guarantee the accuracy or completeness of the information p
 Developed and maintained by [Jonathan Williams](https://e-j-w.github.io/).
 
 The fonts used in this program (`data/font.ttf`, `data/font-bold.ttf`) are modified versions of [Oxygen](https://github.com/KDE/oxygen-fonts) with some additional unicode glyphs from [Noto Sans](https://fonts.google.com/noto/specimen/Noto+Sans) and [Inter](https://fonts.google.com/specimen/Inter).  All of these fonts are made available under the [Open Font License](https://openfontlicense.org/) (as described [here](https://fonts.google.com/specimen/Oxygen/license), [here](https://fonts.google.com/noto/specimen/Noto+Sans/license), and [here](https://fonts.google.com/specimen/Inter/license)).
+
+## Interface enhancements
+
+This excellent program by Jono ([Jonathan Williams](https://e-j-w.github.io/)) was expanded with AI assistance to include a legend for the active chart view and an interactive mini-map. The legend explains the colors used in each view, while the mini-map shows the complete chart and highlights the currently visible area. Dragging the highlighted area moves the main chart accordingly.
+
+<div align="center">
+  <img src="doc/2026-12-24_19-54.png" alt="Chart legend and mini-map">
+</div>
