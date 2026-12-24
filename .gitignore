@@ -22,6 +22,7 @@ list
 *.out
 *~
 *.png
+!doc/2026-12-24_19-54.png
 .vscode
 *.code-workspace
 sample_parameters
