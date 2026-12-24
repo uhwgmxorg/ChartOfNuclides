@@ -4881,6 +4881,84 @@ void drawPerformanceStats(const ui_theme_rules *restrict uirules, const app_stat
   drawDefaultText(uirules,rdat,PERF_OVERLAY_BUTTON_X_ANCHOR,PERF_OVERLAY_BUTTON_Y_ANCHOR+6*PERF_OVERLAY_Y_SPACING*state->ds.uiUserScale,txtStr);
 }
 
+static void drawChartLegend(const app_data *restrict dat, const app_state *restrict state, resource_data *restrict rdat){
+  if((state->chartView != CHARTVIEW_HALFLIFE)&&(state->chartView != CHARTVIEW_DECAYMODE)){
+    return;
+  }
+
+  const float uiScale = state->ds.uiUserScale;
+  const float legendWidth = 190.0f*uiScale;
+  const float rowHeight = 24.0f*uiScale;
+  const uint8_t numItems = (state->chartView == CHARTVIEW_HALFLIFE) ? 7 : 10;
+  const float legendHeight = (34.0f + (float)numItems*24.0f)*uiScale;
+  const float margin = 16.0f*uiScale;
+  const float bottomMargin = 72.0f*uiScale;
+
+  SDL_FRect legendRect;
+  legendRect.w = legendWidth;
+  legendRect.h = legendHeight;
+  legendRect.x = (float)state->ds.windowXRes - legendWidth - margin;
+  legendRect.y = (float)state->ds.windowYRes - legendHeight - bottomMargin;
+
+  drawPanelBG(&dat->rules.themeRules,rdat,legendRect,0.94f);
+
+  SDL_Color textCol = dat->rules.themeRules.textColNormal[dat->rules.themeRules.uiColorTheme];
+  const float edge = 10.0f*uiScale;
+  const float swatchSize = 16.0f*uiScale;
+  const float textX = legendRect.x + edge + swatchSize + 8.0f*uiScale;
+  const float titleY = legendRect.y + 17.0f*uiScale;
+  drawTextAlignedSized(rdat,textX,titleY,textCol,FONTSIZE_NORMAL_BOLD,255,
+                       (state->chartView == CHARTVIEW_HALFLIFE) ? "Half-life" : "Decay mode",
+                       ALIGN_LEFT,(Uint16)(legendRect.w-2*edge));
+
+  const uint8_t darkTheme = dat->rules.themeRules.uiColorTheme == UITHEME_DARK;
+  float itemY = legendRect.y + 38.0f*uiScale;
+
+  if(state->chartView == CHARTVIEW_HALFLIFE){
+    const struct { double seconds; const char *label; } items[] = {
+      {1.0E40, "Stable / > 10^15 y"},
+      {1.0E9,  "> 1 y"},
+      {1.0E5,  "1 d - 1 y"},
+      {3600.0, "1 h - 1 d"},
+      {60.0,   "1 min - 1 h"},
+      {1.0E-3, "< 1 min"},
+      {0.0,    "Unknown"}
+    };
+    for(uint8_t i=0;i<7;i++){
+      SDL_FRect swatch = {legendRect.x + edge, itemY, swatchSize, swatchSize};
+      SDL_FColor col = getHalfLifeCol(items[i].seconds,VALUETYPE_NUMBER,darkTheme);
+      if(items[i].seconds == 0.0){
+        col.r = 0.7f; col.g = 0.7f; col.b = 0.7f; col.a = 1.0f;
+      }
+      drawFlatRect(rdat,swatch,col);
+      drawTextAlignedSized(rdat,textX,itemY+swatchSize*0.5f,textCol,FONTSIZE_NORMAL,255,
+                           items[i].label,ALIGN_LEFT,(Uint16)(legendRect.w-edge-swatchSize-16.0f*uiScale));
+      itemY += rowHeight;
+    }
+  }else{
+    const struct { uint8_t mode; const char *label; } items[] = {
+      {(uint8_t)(DECAYMODE_ENUM_LENGTH+1), "Stable"},
+      {DECAYMODE_BETAMINUS, "β-"},
+      {DECAYMODE_BETAPLUS, "β+"},
+      {DECAYMODE_EC, "Electron capture"},
+      {DECAYMODE_ECANDBETAPLUS, "ε / β+"},
+      {DECAYMODE_ALPHA, "Alpha"},
+      {DECAYMODE_PROTON, "Proton"},
+      {DECAYMODE_NEUTRON, "Neutron"},
+      {DECAYMODE_IT, "Isomeric transition"},
+      {DECAYMODE_SPONTANEOUSFISSION, "Spontaneous fission"}
+    };
+    for(uint8_t i=0;i<10;i++){
+      SDL_FRect swatch = {legendRect.x + edge, itemY, swatchSize, swatchSize};
+      SDL_FColor col = getDecayModeCol(items[i].mode,darkTheme);
+      drawFlatRect(rdat,swatch,col);
+      drawTextAlignedSized(rdat,textX,itemY+swatchSize*0.5f,textCol,FONTSIZE_NORMAL,255,
+                           items[i].label,ALIGN_LEFT,(Uint16)(legendRect.w-edge-swatchSize-16.0f*uiScale));
+      itemY += rowHeight;
+    }
+  }
+}
+
 //meta-function which draws any UI menus, if applicable
 void drawUI(const app_data *restrict dat, app_state *restrict state, resource_data *restrict rdat){
 
@@ -4896,6 +4974,7 @@ void drawUI(const app_data *restrict dat, app_state *restrict state, resource_da
   if(bp_check128(&state->ds.shownElements,UIELEM_CHARTOFNUCLIDES)){
     drawChartOfNuclides(dat,state,rdat);
     if(rdat->ssdat.takingScreenshot != 1){
+      drawChartLegend(dat,state,rdat);
       if(state->chartView == CHARTVIEW_HALFLIFE){
         if(state->ds.useLifetimes){
           drawIconAndTextButton(&dat->rules.themeRules,rdat,state->ds.uiElemPosX[UIELEM_CHARTVIEW_BUTTON],(int16_t)(state->ds.uiElemPosY[UIELEM_CHARTVIEW_BUTTON] + yOffset),state->ds.uiElemWidth[UIELEM_CHARTVIEW_BUTTON],getHighlightState(state,UIELEM_CHARTVIEW_BUTTON),255,UIICON_CHARTVIEW,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_LIFETIME]]);
