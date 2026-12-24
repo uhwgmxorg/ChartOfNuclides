@@ -4887,11 +4887,13 @@ static void drawChartLegend(const app_data *restrict dat, const app_state *restr
   }
 
   const float uiScale = state->ds.uiUserScale;
-  const float legendWidth = 190.0f*uiScale;
-  const float rowHeight = 24.0f*uiScale;
+  const uint8_t numColumns = 2;
   const uint8_t numItems = (state->chartView == CHARTVIEW_HALFLIFE) ? 7 : 10;
-  const float legendHeight = (34.0f + (float)numItems*24.0f)*uiScale;
-  const float margin = 16.0f*uiScale;
+  const uint8_t numRows = (uint8_t)(((uint16_t)numItems + (uint16_t)numColumns - 1U)/(uint16_t)numColumns);
+  const float legendWidth = 360.0f*uiScale;
+  const float rowHeight = 26.0f*uiScale;
+  const float legendHeight = (42.0f + (float)numRows*26.0f)*uiScale;
+  const float margin = 10.0f*uiScale;
   const float bottomMargin = 72.0f*uiScale;
 
   SDL_FRect legendRect;
@@ -4904,19 +4906,19 @@ static void drawChartLegend(const app_data *restrict dat, const app_state *restr
 
   SDL_Color textCol = dat->rules.themeRules.textColNormal[dat->rules.themeRules.uiColorTheme];
   const float edge = 10.0f*uiScale;
-  const float swatchSize = 16.0f*uiScale;
-  const float textX = legendRect.x + edge + swatchSize + 8.0f*uiScale;
-  const float titleY = legendRect.y + 17.0f*uiScale;
-  drawTextAlignedSized(rdat,textX,titleY,textCol,FONTSIZE_NORMAL_BOLD,255,
+  const float swatchSize = 14.0f*uiScale;
+  const float columnWidth = (legendRect.w - 2*edge)/2.0f;
+  const float titleY = legendRect.y + 18.0f*uiScale;
+  drawTextAlignedSized(rdat,legendRect.x + legendRect.w*0.5f,titleY,textCol,FONTSIZE_NORMAL_BOLD,255,
                        (state->chartView == CHARTVIEW_HALFLIFE) ? "Half-life" : "Decay mode",
-                       ALIGN_LEFT,(Uint16)(legendRect.w-2*edge));
+                       ALIGN_CENTER,(Uint16)(legendRect.w-2*edge));
 
   const uint8_t darkTheme = dat->rules.themeRules.uiColorTheme == UITHEME_DARK;
-  float itemY = legendRect.y + 38.0f*uiScale;
+  const float itemStartY = legendRect.y + 38.0f*uiScale;
 
   if(state->chartView == CHARTVIEW_HALFLIFE){
     const struct { double seconds; const char *label; } items[] = {
-      {1.0E40, "Stable / > 10^15 y"},
+      {1.0E40, "Stable / >10^15 y"},
       {1.0E9,  "> 1 y"},
       {1.0E5,  "1 d - 1 y"},
       {3600.0, "1 h - 1 d"},
@@ -4925,15 +4927,19 @@ static void drawChartLegend(const app_data *restrict dat, const app_state *restr
       {0.0,    "Unknown"}
     };
     for(uint8_t i=0;i<7;i++){
-      SDL_FRect swatch = {legendRect.x + edge, itemY, swatchSize, swatchSize};
+      const uint8_t column = i/numRows;
+      const uint8_t row = i%numRows;
+      const float itemX = legendRect.x + edge + (float)column*columnWidth;
+      const float itemY = itemStartY + (float)row*rowHeight;
+      SDL_FRect swatch = {itemX, itemY, swatchSize, swatchSize};
       SDL_FColor col = getHalfLifeCol(items[i].seconds,VALUETYPE_NUMBER,darkTheme);
       if(items[i].seconds == 0.0){
         col.r = 0.7f; col.g = 0.7f; col.b = 0.7f; col.a = 1.0f;
       }
       drawFlatRect(rdat,swatch,col);
-      drawTextAlignedSized(rdat,textX,itemY+swatchSize*0.5f,textCol,FONTSIZE_NORMAL,255,
-                           items[i].label,ALIGN_LEFT,(Uint16)(legendRect.w-edge-swatchSize-16.0f*uiScale));
-      itemY += rowHeight;
+      const float textX = itemX + swatchSize + 5.0f*uiScale;
+      drawTextAlignedSized(rdat,textX,itemY-1.0f*uiScale,textCol,FONTSIZE_NORMAL,255,
+                           items[i].label,ALIGN_LEFT,(Uint16)(columnWidth-swatchSize-10.0f*uiScale));
     }
   }else{
     const struct { uint8_t mode; const char *label; } items[] = {
@@ -4949,12 +4955,16 @@ static void drawChartLegend(const app_data *restrict dat, const app_state *restr
       {DECAYMODE_SPONTANEOUSFISSION, "Spontaneous fission"}
     };
     for(uint8_t i=0;i<10;i++){
-      SDL_FRect swatch = {legendRect.x + edge, itemY, swatchSize, swatchSize};
+      const uint8_t column = i/numRows;
+      const uint8_t row = i%numRows;
+      const float itemX = legendRect.x + edge + (float)column*columnWidth;
+      const float itemY = itemStartY + (float)row*rowHeight;
+      SDL_FRect swatch = {itemX, itemY, swatchSize, swatchSize};
       SDL_FColor col = getDecayModeCol(items[i].mode,darkTheme);
       drawFlatRect(rdat,swatch,col);
-      drawTextAlignedSized(rdat,textX,itemY+swatchSize*0.5f,textCol,FONTSIZE_NORMAL,255,
-                           items[i].label,ALIGN_LEFT,(Uint16)(legendRect.w-edge-swatchSize-16.0f*uiScale));
-      itemY += rowHeight;
+      const float textX = itemX + swatchSize + 5.0f*uiScale;
+      drawTextAlignedSized(rdat,textX,itemY-1.0f*uiScale,textCol,FONTSIZE_NORMAL,255,
+                           items[i].label,ALIGN_LEFT,(Uint16)(columnWidth-swatchSize-10.0f*uiScale));
     }
   }
 }
