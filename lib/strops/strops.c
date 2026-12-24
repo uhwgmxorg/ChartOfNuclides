@@ -119,7 +119,7 @@ char* findReplaceAllUTF8(const char *findstr, const char *replacestr, const char
   //first, check if the find string is shorter than the entire original string,
   //and if so, simply return the original string
   if(strlen(origstr) < strlen(findstr)){
-    char *new_string = (char*)calloc(strlen(origstr), sizeof(char));
+    char *new_string = (char*)calloc(strlen(origstr) + 1, sizeof(char));
     if(new_string == NULL){
       //allocation failed
       return "";
