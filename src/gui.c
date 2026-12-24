@@ -4881,14 +4881,14 @@ void drawPerformanceStats(const ui_theme_rules *restrict uirules, const app_stat
   drawDefaultText(uirules,rdat,PERF_OVERLAY_BUTTON_X_ANCHOR,PERF_OVERLAY_BUTTON_Y_ANCHOR+6*PERF_OVERLAY_Y_SPACING*state->ds.uiUserScale,txtStr);
 }
 
-static void drawChartLegend(const app_data *restrict dat, const app_state *restrict state, resource_data *restrict rdat){
-  if((state->chartView != CHARTVIEW_HALFLIFE)&&(state->chartView != CHARTVIEW_DECAYMODE)){
-    return;
-  }
+typedef struct chart_legend_item {
+  SDL_FColor color;
+  const char *label;
+} chart_legend_item;
 
+static void drawChartLegendItems(const app_data *restrict dat, const app_state *restrict state, resource_data *restrict rdat, const char *title, const chart_legend_item *items, const uint8_t numItems){
   const float uiScale = state->ds.uiUserScale;
   const uint8_t numColumns = 2;
-  const uint8_t numItems = (state->chartView == CHARTVIEW_HALFLIFE) ? 7 : 10;
   const uint8_t numRows = (uint8_t)(((uint16_t)numItems + (uint16_t)numColumns - 1U)/(uint16_t)numColumns);
   const float legendWidth = 360.0f*uiScale;
   const float rowHeight = 26.0f*uiScale;
@@ -4896,76 +4896,200 @@ static void drawChartLegend(const app_data *restrict dat, const app_state *restr
   const float margin = 10.0f*uiScale;
   const float bottomMargin = 72.0f*uiScale;
 
-  SDL_FRect legendRect;
-  legendRect.w = legendWidth;
-  legendRect.h = legendHeight;
-  legendRect.x = (float)state->ds.windowXRes - legendWidth - margin;
-  legendRect.y = (float)state->ds.windowYRes - legendHeight - bottomMargin;
-
+  SDL_FRect legendRect = {
+    (float)state->ds.windowXRes - legendWidth - margin,
+    (float)state->ds.windowYRes - legendHeight - bottomMargin,
+    legendWidth,
+    legendHeight
+  };
   drawPanelBG(&dat->rules.themeRules,rdat,legendRect,0.94f);
 
   SDL_Color textCol = dat->rules.themeRules.textColNormal[dat->rules.themeRules.uiColorTheme];
   const float edge = 10.0f*uiScale;
   const float swatchSize = 14.0f*uiScale;
   const float columnWidth = (legendRect.w - 2*edge)/2.0f;
-  const float titleY = legendRect.y + 18.0f*uiScale;
-  drawTextAlignedSized(rdat,legendRect.x + legendRect.w*0.5f,titleY,textCol,FONTSIZE_NORMAL_BOLD,255,
-                       (state->chartView == CHARTVIEW_HALFLIFE) ? "Half-life" : "Decay mode",
-                       ALIGN_CENTER,(Uint16)(legendRect.w-2*edge));
+  drawTextAlignedSized(rdat,legendRect.x + legendRect.w*0.5f,legendRect.y + 18.0f*uiScale,textCol,FONTSIZE_NORMAL_BOLD,255,
+                       title,ALIGN_CENTER,(Uint16)(legendRect.w-2*edge));
 
-  const uint8_t darkTheme = dat->rules.themeRules.uiColorTheme == UITHEME_DARK;
   const float itemStartY = legendRect.y + 38.0f*uiScale;
+  for(uint8_t i=0;i<numItems;i++){
+    const uint8_t column = i/numRows;
+    const uint8_t row = i%numRows;
+    const float itemX = legendRect.x + edge + (float)column*columnWidth;
+    const float itemY = itemStartY + (float)row*rowHeight;
+    SDL_FRect swatch = {itemX,itemY,swatchSize,swatchSize};
+    drawFlatRect(rdat,swatch,items[i].color);
+    const float textX = itemX + swatchSize + 5.0f*uiScale;
+    drawTextAlignedSized(rdat,textX,itemY-1.0f*uiScale,textCol,FONTSIZE_NORMAL,255,
+                         items[i].label,ALIGN_LEFT,(Uint16)(columnWidth-swatchSize-10.0f*uiScale));
+  }
+}
+
+static void drawChartLegend(const app_data *restrict dat, const app_state *restrict state, resource_data *restrict rdat){
+  const uint8_t darkTheme = dat->rules.themeRules.uiColorTheme == UITHEME_DARK;
 
   if(state->chartView == CHARTVIEW_HALFLIFE){
-    const struct { double seconds; const char *label; } items[] = {
-      {1.0E40, "Stable / >10^15 y"},
-      {1.0E9,  "> 1 y"},
-      {1.0E5,  "1 d - 1 y"},
-      {3600.0, "1 h - 1 d"},
-      {60.0,   "1 min - 1 h"},
-      {1.0E-3, "< 1 min"},
-      {0.0,    "Unknown"}
+    chart_legend_item items[] = {
+      {getHalfLifeCol(1.0E40,VALUETYPE_NUMBER,darkTheme),"Stable / >10^15 y"},
+      {getHalfLifeCol(1.0E9,VALUETYPE_NUMBER,darkTheme),"> 1 y"},
+      {getHalfLifeCol(1.0E5,VALUETYPE_NUMBER,darkTheme),"1 d - 1 y"},
+      {getHalfLifeCol(3600.0,VALUETYPE_NUMBER,darkTheme),"1 h - 1 d"},
+      {getHalfLifeCol(60.0,VALUETYPE_NUMBER,darkTheme),"1 min - 1 h"},
+      {getHalfLifeCol(1.0E-3,VALUETYPE_NUMBER,darkTheme)," < 1 min"},
+      {{0.7f,0.7f,0.7f,1.0f},"Unknown"}
     };
-    for(uint8_t i=0;i<7;i++){
-      const uint8_t column = i/numRows;
-      const uint8_t row = i%numRows;
-      const float itemX = legendRect.x + edge + (float)column*columnWidth;
-      const float itemY = itemStartY + (float)row*rowHeight;
-      SDL_FRect swatch = {itemX, itemY, swatchSize, swatchSize};
-      SDL_FColor col = getHalfLifeCol(items[i].seconds,VALUETYPE_NUMBER,darkTheme);
-      if(items[i].seconds == 0.0){
-        col.r = 0.7f; col.g = 0.7f; col.b = 0.7f; col.a = 1.0f;
-      }
-      drawFlatRect(rdat,swatch,col);
-      const float textX = itemX + swatchSize + 5.0f*uiScale;
-      drawTextAlignedSized(rdat,textX,itemY-1.0f*uiScale,textCol,FONTSIZE_NORMAL,255,
-                           items[i].label,ALIGN_LEFT,(Uint16)(columnWidth-swatchSize-10.0f*uiScale));
-    }
-  }else{
-    const struct { uint8_t mode; const char *label; } items[] = {
-      {(uint8_t)(DECAYMODE_ENUM_LENGTH+1), "Stable"},
-      {DECAYMODE_BETAMINUS, "β-"},
-      {DECAYMODE_BETAPLUS, "β+"},
-      {DECAYMODE_EC, "Electron capture"},
-      {DECAYMODE_ECANDBETAPLUS, "ε / β+"},
-      {DECAYMODE_ALPHA, "Alpha"},
-      {DECAYMODE_PROTON, "Proton"},
-      {DECAYMODE_NEUTRON, "Neutron"},
-      {DECAYMODE_IT, "Isomeric transition"},
-      {DECAYMODE_SPONTANEOUSFISSION, "Spontaneous fission"}
+    drawChartLegendItems(dat,state,rdat,"Half-life",items,7);
+  }else if(state->chartView == CHARTVIEW_DECAYMODE){
+    chart_legend_item items[] = {
+      {getDecayModeCol((uint8_t)(DECAYMODE_ENUM_LENGTH+1),darkTheme),"Stable"},
+      {getDecayModeCol(DECAYMODE_BETAMINUS,darkTheme),"β-"},
+      {getDecayModeCol(DECAYMODE_BETAPLUS,darkTheme),"β+"},
+      {getDecayModeCol(DECAYMODE_EC,darkTheme),"Electron capture"},
+      {getDecayModeCol(DECAYMODE_ECANDBETAPLUS,darkTheme),"ε / β+"},
+      {getDecayModeCol(DECAYMODE_ALPHA,darkTheme),"Alpha"},
+      {getDecayModeCol(DECAYMODE_PROTON,darkTheme),"Proton"},
+      {getDecayModeCol(DECAYMODE_NEUTRON,darkTheme),"Neutron"},
+      {getDecayModeCol(DECAYMODE_IT,darkTheme),"Isomeric transition"},
+      {getDecayModeCol(DECAYMODE_SPONTANEOUSFISSION,darkTheme),"Spontaneous fission"},
+      {getDecayModeCol(DECAYMODE_ENUM_LENGTH,darkTheme),"Unknown"}
     };
-    for(uint8_t i=0;i<10;i++){
-      const uint8_t column = i/numRows;
-      const uint8_t row = i%numRows;
-      const float itemX = legendRect.x + edge + (float)column*columnWidth;
-      const float itemY = itemStartY + (float)row*rowHeight;
-      SDL_FRect swatch = {itemX, itemY, swatchSize, swatchSize};
-      SDL_FColor col = getDecayModeCol(items[i].mode,darkTheme);
-      drawFlatRect(rdat,swatch,col);
-      const float textX = itemX + swatchSize + 5.0f*uiScale;
-      drawTextAlignedSized(rdat,textX,itemY-1.0f*uiScale,textCol,FONTSIZE_NORMAL,255,
-                           items[i].label,ALIGN_LEFT,(Uint16)(columnWidth-swatchSize-10.0f*uiScale));
+    drawChartLegendItems(dat,state,rdat,"Decay mode",items,11);
+  }else if(state->chartView == CHARTVIEW_2PLUS){
+    chart_legend_item items[] = {
+      {get2PlusCol(4000.0,1.0,darkTheme),"≥ 4000 keV"},
+      {get2PlusCol(2000.0,1.0,darkTheme),"2000 keV"},
+      {get2PlusCol(800.0,1.0,darkTheme),"800 keV"},
+      {get2PlusCol(400.0,1.0,darkTheme),"400 keV"},
+      {get2PlusCol(100.0,1.0,darkTheme),"100 keV"},
+      {get2PlusCol(0.0,1.0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_2PLUS]],items,6);
+  }else if(state->chartView == CHARTVIEW_R42){
+    chart_legend_item items[] = {
+      {getR42Col(5.0,1.0,darkTheme),"≥ 5.0"},
+      {getR42Col(3.1,1.0,darkTheme),"3.1"},
+      {getR42Col(2.5,1.0,darkTheme),"2.5"},
+      {getR42Col(2.0,1.0,darkTheme),"2.0"},
+      {getR42Col(1.2,1.0,darkTheme),"1.2"},
+      {getR42Col(0.0,1.0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_R42]],items,6);
+  }else if(state->chartView == CHARTVIEW_BETA2){
+    chart_legend_item items[] = {
+      {getBeta2Col(0.8,1.0,darkTheme),"≥ 0.80"},
+      {getBeta2Col(0.35,1.0,darkTheme),"0.35"},
+      {getBeta2Col(0.20,1.0,darkTheme),"0.20"},
+      {getBeta2Col(0.10,1.0,darkTheme),"0.10"},
+      {getBeta2Col(0.0,1.0,darkTheme),"0.00"},
+      {getBeta2Col(-1.0,1.0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_BETA2]],items,6);
+  }else if(state->chartView == CHARTVIEW_0PLUS){
+    chart_legend_item items[] = {
+      {get2nd0PlusCol(6000.0,1.0,darkTheme),"≥ 6000 keV"},
+      {get2nd0PlusCol(3000.0,1.0,darkTheme),"3000 keV"},
+      {get2nd0PlusCol(1200.0,1.0,darkTheme),"1200 keV"},
+      {get2nd0PlusCol(600.0,1.0,darkTheme),"600 keV"},
+      {get2nd0PlusCol(200.0,1.0,darkTheme),"200 keV"},
+      {get2nd0PlusCol(0.0,1.0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_0PLUS]],items,6);
+  }else if(state->chartView == CHARTVIEW_SPIN){
+    chart_legend_item items[] = {
+      {getSpinCol(0.0,darkTheme),"0"},
+      {getSpinCol(2.0,darkTheme),"2"},
+      {getSpinCol(4.0,darkTheme),"4"},
+      {getSpinCol(8.0,darkTheme),"8"},
+      {getSpinCol(12.0,darkTheme),"12"},
+      {getSpinCol(255.0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_SPIN]],items,6);
+  }else if(state->chartView == CHARTVIEW_PARITY){
+    chart_legend_item items[] = {
+      {getParCol(-1,darkTheme),"Negative"},
+      {getParCol(1,darkTheme),"Positive"},
+      {getParCol(0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_PARITY]],items,3);
+  }else if(state->chartView == CHARTVIEW_BEA){
+    chart_legend_item items[] = {
+      {getBEACol(8750.0,darkTheme),"≥ 8750 keV"},
+      {getBEACol(8000.0,darkTheme),"8000 keV"},
+      {getBEACol(7400.0,darkTheme),"7400 keV"},
+      {getBEACol(6500.0,darkTheme),"6500 keV"},
+      {getBEACol(4500.0,darkTheme),"4500 keV"},
+      {getBEACol(0.0,darkTheme),"Unknown"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_BEA]],items,6);
+  }else if((state->chartView == CHARTVIEW_SN)||(state->chartView == CHARTVIEW_SP)){
+    chart_legend_item items[] = {
+      {getSnpCol(25000.0,darkTheme),"≥ 25 MeV"},
+      {getSnpCol(15000.0,darkTheme),"15 MeV"},
+      {getSnpCol(8000.0,darkTheme),"8 MeV"},
+      {getSnpCol(3000.0,darkTheme),"3 MeV"},
+      {getSnpCol(500.0,darkTheme),"0.5 MeV"},
+      {getSnpCol(0.0,darkTheme),"Unknown"}
+    };
+    const uint8_t loc = (state->chartView == CHARTVIEW_SN) ? LOCSTR_CHARTVIEW_SN : LOCSTR_CHARTVIEW_SP;
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[loc]],items,6);
+  }else if((state->chartView == CHARTVIEW_QALPHA)||(state->chartView == CHARTVIEW_QBETAMINUS)||(state->chartView == CHARTVIEW_QBETAPLUS)||(state->chartView == CHARTVIEW_QEC)){
+    chart_legend_item items[] = {
+      {getQaCol(8000.0,darkTheme),"≥ 8000 keV"},
+      {getQaCol(1000.0,darkTheme),"1000 keV"},
+      {getQaCol(0.0,darkTheme),"0 keV"},
+      {getQaCol(-5000.0,darkTheme),"-5000 keV"},
+      {getQaCol(-10000.0,darkTheme),"-10000 keV"},
+      {getQaCol(-20000.0,darkTheme),"≤ -20000 keV"}
+    };
+    uint8_t loc;
+    if(state->chartView == CHARTVIEW_QALPHA) loc = LOCSTR_CHARTVIEW_QALPHA;
+    else if(state->chartView == CHARTVIEW_QBETAMINUS) loc = LOCSTR_CHARTVIEW_QBETA;
+    else if(state->chartView == CHARTVIEW_QBETAPLUS) loc = LOCSTR_CHARTVIEW_QBETAPLUS;
+    else loc = LOCSTR_CHARTVIEW_QEC;
+    if(state->chartView != CHARTVIEW_QALPHA){
+      items[0].color = getQbCol(15000.0,darkTheme);
+      items[1].color = getQbCol(2000.0,darkTheme);
+      items[2].color = getQbCol(0.0,darkTheme);
+      items[3].color = getQbCol(-4000.0,darkTheme);
+      items[4].color = getQbCol(-10000.0,darkTheme);
+      items[5].color = getQbCol(-15000.0,darkTheme);
     }
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[loc]],items,6);
+  }else if(state->chartView == CHARTVIEW_NUMLVLS){
+    chart_legend_item items[] = {
+      {getNumLvlsCol(500,1.0E40,darkTheme),"≥ 500"},
+      {getNumLvlsCol(200,1.0,darkTheme),"200"},
+      {getNumLvlsCol(100,1.0,darkTheme),"100"},
+      {getNumLvlsCol(20,1.0,darkTheme),"20"},
+      {getNumLvlsCol(5,1.0,darkTheme),"5"},
+      {getNumLvlsCol(0,1.0,darkTheme),"0"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_NUMLVLS]],items,6);
+  }else if((state->chartView == CHARTVIEW_NUMISOMERS)||(state->chartView == CHARTVIEW_NUMISOMERS_1MIN)||(state->chartView == CHARTVIEW_NUMBETADCY)||(state->chartView == CHARTVIEW_NUMPARTDCY)){
+    chart_legend_item items[] = {
+      {getNumIsomersCol(0,1.0,darkTheme),"0"},
+      {getNumIsomersCol(1,1.0,darkTheme),"1"},
+      {getNumIsomersCol(2,1.0,darkTheme),"2"},
+      {getNumIsomersCol(4,1.0,darkTheme),"4"},
+      {getNumIsomersCol(6,1.0,darkTheme),"6"},
+      {getNumIsomersCol(10,1.0,darkTheme),"≥ 10"}
+    };
+    uint8_t loc;
+    if(state->chartView == CHARTVIEW_NUMISOMERS) loc = LOCSTR_CHARTVIEW_NUMISOMERS;
+    else if(state->chartView == CHARTVIEW_NUMISOMERS_1MIN) loc = LOCSTR_CHARTVIEW_NUMISOMERS_1MIN;
+    else if(state->chartView == CHARTVIEW_NUMBETADCY) loc = LOCSTR_CHARTVIEW_NUMBETADCY;
+    else loc = LOCSTR_CHARTVIEW_NUMPARTDCY;
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[loc]],items,6);
+  }else if(state->chartView == CHARTVIEW_UNKNOWN_ENERGY){
+    chart_legend_item items[] = {
+      {getUnknownLvlsCol(0,1.0,darkTheme),"0"},
+      {getUnknownLvlsCol(1,1.0,darkTheme),"1"},
+      {getUnknownLvlsCol(2,1.0,darkTheme),"2"},
+      {getUnknownLvlsCol(3,1.0,darkTheme),"3"},
+      {getUnknownLvlsCol(4,1.0,darkTheme),"4"},
+      {getUnknownLvlsCol(6,1.0,darkTheme),"≥ 5"}
+    };
+    drawChartLegendItems(dat,state,rdat,dat->strings[dat->locStringIDs[LOCSTR_CHARTVIEW_UNKNOWN_ENERGY]],items,6);
   }
 }
 
