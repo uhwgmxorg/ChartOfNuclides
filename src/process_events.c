@@ -26,6 +26,35 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 #define CLICK_MOVE_MAX_RADIUS   20 //maximum distance the mouse can travel between button click and release for it to be considered a stationary click
 
+static SDL_FRect getMiniMapRectForInput(const drawing_state *restrict ds){
+  const float uiScale = ds->uiUserScale;
+  return (SDL_FRect){(CHART_AXIS_DEPTH + 10.0f)*uiScale,10.0f*uiScale,220.0f*uiScale,150.0f*uiScale};
+}
+
+static void updateMiniMapDrag(app_data *restrict dat, app_state *restrict state){
+  if(state->ds.minimapDragInProgress == 0){
+    return;
+  }
+
+  const float uiScale = state->ds.uiUserScale;
+  const SDL_FRect mapRect = getMiniMapRectForInput(&state->ds);
+  const float edge = 8.0f*uiScale;
+  const float innerX = mapRect.x + edge;
+  const float innerY = mapRect.y + edge;
+  const float innerW = mapRect.w - 2*edge;
+  const float innerH = mapRect.h - 2*edge;
+
+  float xFrac = (state->mouseXPx-innerX)/innerW;
+  float yFrac = (state->mouseYPx-innerY)/innerH;
+  if(xFrac < 0.0f) xFrac = 0.0f;
+  if(xFrac > 1.0f) xFrac = 1.0f;
+  if(yFrac < 0.0f) yFrac = 0.0f;
+  if(yFrac > 1.0f) yFrac = 1.0f;
+
+  state->ds.chartPosX = xFrac*(float)dat->ndat.maxN;
+  state->ds.chartPosY = (1.0f-yFrac)*(float)dat->ndat.maxZ;
+}
+
 //helper function to handle primary selection (auto copy highlighted text for middle click paste) on Linux 
 void setSelTxtPrimarySelection(const text_selection_state *restrict tss){
   if(strcmp(SDL_GetPlatform(),"Linux")==0){
@@ -931,6 +960,8 @@ void processInputFlags(app_data *restrict dat, app_state *restrict state, resour
 
     SDL_ShowCursor();
 
+    updateMiniMapDrag(dat,state);
+
     if(state->mouseHoldStartPosXPx >= 0.0f){
       if((fabsf(state->mouseHoldStartPosXPx - state->mouseXPx) > CLICK_MOVE_MAX_RADIUS) || (fabsf(state->mouseHoldStartPosYPx - state->mouseYPx) > CLICK_MOVE_MAX_RADIUS)){
         state->mouseMovedDuringClick = 1;
@@ -1375,8 +1406,12 @@ void processInputFlags(app_data *restrict dat, app_state *restrict state, resour
           }
         }
 
-        //handle click and drag on the chart of nuclides
-        if((chartDraggable)&&(state->mouseoverElement == UIELEM_ENUM_LENGTH)&&(state->mouseHoldStartPosXPx >= 0.0f)&&(state->ds.textDragInProgress == TXTDRAGSTATE_NO_DRAG)&&(state->cms.numContextMenuItems == 0)){
+        //handle click and drag on the mini-map
+        const SDL_FRect minimapRect = getMiniMapRectForInput(&state->ds);
+        if((state->mouseHoldStartPosXPx >= minimapRect.x)&&(state->mouseHoldStartPosXPx < (minimapRect.x+minimapRect.w))&&(state->mouseHoldStartPosYPx >= minimapRect.y)&&(state->mouseHoldStartPosYPx < (minimapRect.y+minimapRect.h))){
+          state->ds.minimapDragInProgress = 1;
+          updateMiniMapDrag(dat,state);
+        }else if((chartDraggable)&&(state->mouseoverElement == UIELEM_ENUM_LENGTH)&&(state->mouseHoldStartPosXPx >= 0.0f)&&(state->ds.textDragInProgress == TXTDRAGSTATE_NO_DRAG)&&(state->cms.numContextMenuItems == 0)&&(state->ds.minimapDragInProgress == 0)){
           state->ds.chartDragStartX = state->ds.chartPosX;
           state->ds.chartDragStartY = state->ds.chartPosY;
           state->ds.chartDragStartMouseX = state->mouseXPx;
@@ -1394,6 +1429,7 @@ void processInputFlags(app_data *restrict dat, app_state *restrict state, resour
 
     //check for mouse release
     if(state->mouseHoldStartPosXPx < 0.0f){
+      state->ds.minimapDragInProgress = 0;
       if(state->ds.chartDragInProgress){
         //SDL_Log("Mouse released.\n");
         state->ds.chartDragFinished = 1;
@@ -1430,7 +1466,9 @@ void processInputFlags(app_data *restrict dat, app_state *restrict state, resour
     //check if a click was made outside of any button
     //SDL_Log("click pos x: %f, drag start: [%f %f]\n",(double)state->mouseClickPosXPx,(double)state->ds.chartDragStartMouseX,(double)state->ds.chartDragStartMouseY);
     if(chartDraggable){
-      if(((state->mouseClickPosXPx >= 0.0f) && (fabsf(state->ds.chartDragStartMouseX - state->mouseXPx) < 5.0f) && (fabsf(state->ds.chartDragStartMouseY - state->mouseYPx) < 5.0f) )||(rightClick &&(state->mouseoverElement == UIELEM_ENUM_LENGTH))){
+      const SDL_FRect minimapRect = getMiniMapRectForInput(&state->ds);
+      const uint8_t clickedOnMinimap = ((state->mouseClickPosXPx >= minimapRect.x)&&(state->mouseClickPosXPx < (minimapRect.x+minimapRect.w))&&(state->mouseClickPosYPx >= minimapRect.y)&&(state->mouseClickPosYPx < (minimapRect.y+minimapRect.h)));
+      if(!clickedOnMinimap && (((state->mouseClickPosXPx >= 0.0f) && (fabsf(state->ds.chartDragStartMouseX - state->mouseXPx) < 5.0f) && (fabsf(state->ds.chartDragStartMouseY - state->mouseYPx) < 5.0f) )||(rightClick &&(state->mouseoverElement == UIELEM_ENUM_LENGTH)))){
         //unclick (or click on chart view)
         if(doubleClick){
           uiElemClickAction(dat,state,rdat,1,UIELEM_ENUM_LENGTH);

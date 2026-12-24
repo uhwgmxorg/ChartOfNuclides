@@ -293,6 +293,7 @@ typedef struct
   unsigned int panInProgress : 1;
   unsigned int panFinished : 1;
   unsigned int chartDragInProgress : 1;
+  unsigned int minimapDragInProgress : 1;
   unsigned int textDragInProgress : 2; //values from text_drag_state_enum
   unsigned int chartDragFinished : 1;
   unsigned int textDragFinished : 1;

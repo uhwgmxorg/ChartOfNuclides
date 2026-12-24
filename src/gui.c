@@ -4886,6 +4886,78 @@ typedef struct chart_legend_item {
   const char *label;
 } chart_legend_item;
 
+static SDL_FRect getMiniMapRect(const drawing_state *restrict ds){
+  const float uiScale = ds->uiUserScale;
+  return (SDL_FRect){
+    (CHART_AXIS_DEPTH + 10.0f)*uiScale,
+    10.0f*uiScale,
+    220.0f*uiScale,
+    150.0f*uiScale
+  };
+}
+
+static void drawMiniMap(const app_data *restrict dat, const app_state *restrict state, resource_data *restrict rdat){
+  if(!bp_check128(&state->ds.shownElements,UIELEM_CHARTOFNUCLIDES)){
+    return;
+  }
+
+  const float uiScale = state->ds.uiUserScale;
+  const SDL_FRect mapRect = getMiniMapRect(&state->ds);
+  drawPanelBG(&dat->rules.themeRules,rdat,mapRect,0.96f);
+
+  const float edge = 8.0f*uiScale;
+  const SDL_FRect inner = {
+    mapRect.x + edge,
+    mapRect.y + edge,
+    mapRect.w - 2*edge,
+    mapRect.h - 2*edge
+  };
+
+  const float maxN = (float)dat->ndat.maxN;
+  const float maxZ = (float)dat->ndat.maxZ;
+  if((maxN <= 0.0f)||(maxZ <= 0.0f)){
+    return;
+  }
+
+  const SDL_FColor dotCol = dat->rules.themeRules.uiColorTheme == UITHEME_DARK
+    ? (SDL_FColor){0.75f,0.75f,0.75f,1.0f}
+    : (SDL_FColor){0.35f,0.35f,0.35f,1.0f};
+  const float dotSize = 2.0f*uiScale;
+
+  for(uint16_t i=0;i<dat->ndat.numNucl;i++){
+    const nucl *nuclide = &dat->ndat.nuclData[i];
+    if(((nuclide->flags & 3U) == OBSFLAG_OBSERVED)&&(nuclide->N >= 0)&&(nuclide->Z >= 0)){
+      SDL_FRect dot = {
+        inner.x + ((float)nuclide->N/maxN)*inner.w,
+        inner.y + (1.0f - (float)nuclide->Z/maxZ)*inner.h,
+        dotSize,
+        dotSize
+      };
+      drawFlatRect(rdat,dot,dotCol);
+    }
+  }
+
+  float minN = getMinChartN(&state->ds);
+  float maxVisibleN = getMaxChartN(&state->ds);
+  float minZ = getMinChartZ(&state->ds);
+  float maxVisibleZ = getMaxChartZ(&state->ds);
+  if(minN < 0.0f) minN = 0.0f;
+  if(minZ < 0.0f) minZ = 0.0f;
+  if(maxVisibleN > maxN) maxVisibleN = maxN;
+  if(maxVisibleZ > maxZ) maxVisibleZ = maxZ;
+
+  SDL_FRect viewport = {
+    inner.x + (minN/maxN)*inner.w,
+    inner.y + (1.0f - maxVisibleZ/maxZ)*inner.h,
+    ((maxVisibleN-minN)/maxN)*inner.w,
+    ((maxVisibleZ-minZ)/maxZ)*inner.h
+  };
+  if(viewport.w < 4.0f*uiScale) viewport.w = 4.0f*uiScale;
+  if(viewport.h < 4.0f*uiScale) viewport.h = 4.0f*uiScale;
+
+  drawSelectionRect(rdat,viewport,(SDL_FColor){1.0f,0.25f,0.25f,1.0f},1.5f);
+}
+
 static void drawChartLegendItems(const app_data *restrict dat, const app_state *restrict state, resource_data *restrict rdat, const char *title, const chart_legend_item *items, const uint8_t numItems){
   const float uiScale = state->ds.uiUserScale;
   const uint8_t numColumns = 2;
@@ -5108,6 +5180,7 @@ void drawUI(const app_data *restrict dat, app_state *restrict state, resource_da
   if(bp_check128(&state->ds.shownElements,UIELEM_CHARTOFNUCLIDES)){
     drawChartOfNuclides(dat,state,rdat);
     if(rdat->ssdat.takingScreenshot != 1){
+      drawMiniMap(dat,state,rdat);
       drawChartLegend(dat,state,rdat);
       if(state->chartView == CHARTVIEW_HALFLIFE){
         if(state->ds.useLifetimes){
