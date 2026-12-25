@@ -157,7 +157,7 @@ make all -j
 
 Build the data file (using the same [procedure](#build-data-file) as on other operating systems).
 
-Check which DLLs are needed to run the application by running `ldd chart.exe`. Copy all of the listed DLLs from the MSYS2 distribution to the same directory as `chart.exe`. Then, it should be possible to run `chart.exe` from the file manager.
+Check which DLLs are needed to run the application by running `ldd chart.exe`. Copy all of the listed non-system DLLs from the same MSYS2 UCRT64 distribution to the same directory as `chart.exe`, including dependencies of the SDL DLLs. Otherwise, launching from the desktop may load incompatible DLLs from another application on `PATH`. Then, it should be possible to run `chart.exe` from the file manager.
 
 
 # Build data file
@@ -167,8 +167,11 @@ In order for the application to run, it requires a data file (`chart.dat`) conta
 | Location Name            | Path |
 | :----------------------- | :----- |
 | User-specific data path  | `~/.local/share/chart/` (Linux) |
-| Executable directory     | The same directory that the executable was run from.  |
+| Executable directory     | The directory containing the executable. |
 | System-wide data path    | `/usr/share/chart/` (Linux) |
+| Windows local app data   | `%LOCALAPPDATA%\ChartOfNuclides\` (Windows) |
+| Working directory        | The current working directory (Windows) |
+| Flatpak data path        | `/app/share/` |
 
 
 If you don't have the `chart.dat` data file, it can be built from the original data files using the `proc_data` program (built during the [previous step](#build-the-application)).  First you must obtain the required data files:

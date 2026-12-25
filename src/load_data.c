@@ -31,20 +31,34 @@ int findAndLoadAppDataFile(SDL_IOStream **inp, resource_data *restrict rdat, con
   }
   *inp = SDL_IOFromFile(rdat->appDataFilepath, "rb");
   if(*inp==NULL){
-    //try base path (path where the execuatable is)
-    SDL_snprintf(rdat->appDataFilepath,270,"%schart.dat",SDL_GetBasePath());
-    *inp = SDL_IOFromFile(rdat->appDataFilepath, "rb");
+    //try base path (path where the executable is)
+    const char *basePath = SDL_GetBasePath();
+    if(basePath!=NULL){
+      SDL_snprintf(rdat->appDataFilepath,270,"%schart.dat",basePath);
+      *inp = SDL_IOFromFile(rdat->appDataFilepath, "rb");
+    }
     if(*inp==NULL){
       //try platform specific paths
       const char *platformStr = SDL_GetPlatform();
       if(strcmp(platformStr,"Linux")==0){
         SDL_snprintf(rdat->appDataFilepath,270,"/usr/share/chart/chart.dat");
+      }else if(strcmp(platformStr,"Windows")==0){
+        const char *localAppData = SDL_getenv("LOCALAPPDATA");
+        if(localAppData!=NULL){
+          SDL_snprintf(rdat->appDataFilepath,270,"%s\\ChartOfNuclides\\chart.dat",localAppData);
+          *inp = SDL_IOFromFile(rdat->appDataFilepath, "rb");
+        }
+        if(*inp==NULL){
+          SDL_snprintf(rdat->appDataFilepath,270,"chart.dat");
+        }
       }else{
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Error","Could not find platform-specific location for app data file (chart.dat).",rdat->window);
         SDL_LogError(SDL_LOG_CATEGORY_APPLICATION,"importAppData - couldn't determine platform specific data file location.\n");
         return -1;
       }
-      *inp = SDL_IOFromFile(rdat->appDataFilepath, "rb");
+      if(*inp==NULL){
+        *inp = SDL_IOFromFile(rdat->appDataFilepath, "rb");
+      }
       if(*inp==NULL){
         //check Flatpak data location
         SDL_snprintf(rdat->appDataFilepath,270,"/app/share/chart.dat");
