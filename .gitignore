@@ -28,3 +28,10 @@ list
 sample_parameters
 octave-workspace
 *flatpak*
+# executables and compiler stuff
+chart
+proc_data
+levelup
+*.o
+*.exe
+*.dll
